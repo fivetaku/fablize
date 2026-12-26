@@ -3,6 +3,15 @@
 All notable changes to fablize are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versioning is [SemVer](https://semver.org/).
 
+## [2.1.2] — 2026-12-27
+
+끝나지 않은 단계가 있으면 "모두 완료"라고 하지 않는다.
+
+### Fixed
+- **막히거나 실패한 단계가 있어도 `all stories complete`가 나오던 문제** — `goals.py`가 `NOT complete`와 끝나지 않은 단계를 알린다. 닫힌 단계를 다시 열 방법이 없던 것도 함께 고쳐, `goals.py next --id <단계>`로 다시 연다.
+- **작업 폴더의 파이썬 파일을 훅이 실행하던 문제** — 작업 폴더에 `json.py`처럼 표준 모듈과 이름이 같은 파일이 있으면 훅과 셋업이 그 파일을 불러 실행했다. 파이썬을 `-I -X utf8`로 띄워 작업 폴더의 모듈을 부르지 않고, 글자는 늘 UTF-8로 읽고 쓴다.
+- **저장소에 심긴 링크를 따라 바깥 파일에 쓰던 문제** — `.fablize` 폴더나 그 안의 `goals.json`·`ledger.jsonl`이 다른 곳을 가리키는 링크면 쓰지 않고 멈춘다. 다른 작업 폴더의 `.fablize`를 함께 쓰려고 이어 둔 링크는 그대로 된다.
+
 ## [2.1.1] — 2026-07-06
 
 동의 우선(consent-first). 셋업의 무고지 자동 star를 제거하고, 커뮤니티가 보고한 보안·라이선스 이슈를 정리했다.

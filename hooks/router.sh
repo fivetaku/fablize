@@ -9,7 +9,7 @@ set -uo pipefail
 ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 PACKS="$ROOT/packs"
 
-prompt="$(python3 -c 'import sys,json
+prompt="$(python3 -I -X utf8 -c 'import sys,json
 try: print(json.load(sys.stdin).get("prompt",""))
 except Exception: pass' 2>/dev/null || true)"
 [ -z "${prompt:-}" ] && exit 0

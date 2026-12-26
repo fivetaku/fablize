@@ -17,7 +17,7 @@ case "$scope" in
 esac
 [ -f "$CLAUDE_MD" ] || { echo "fablize: $CLAUDE_MD not found — nothing to remove."; exit 0; }
 
-python3 - "$CLAUDE_MD" <<'PY'
+python3 -I -X utf8 - "$CLAUDE_MD" <<'PY'
 import sys, re, pathlib
 p = pathlib.Path(sys.argv[1])
 cur = p.read_text(encoding="utf-8")

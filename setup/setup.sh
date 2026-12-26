@@ -26,7 +26,7 @@ STAR_MARKER="$STATE_DIR/star.json"
 # assistant turns and JSON structure, which are ASCII-heavy and would skew to English).
 detect_lang() {
   command -v python3 >/dev/null 2>&1 || { echo en; return; }
-  python3 - "$CONFIG_DIR/projects" 2>/dev/null <<'PY' || echo en
+  python3 -I -X utf8 - "$CONFIG_DIR/projects" 2>/dev/null <<'PY' || echo en
 import sys, os, glob, json
 base = sys.argv[1]
 try:
@@ -121,11 +121,11 @@ esac
 echo "fablize → $scope ($CLAUDE_MD)"
 
 mkdir -p "$(dirname "$CLAUDE_MD")"; touch "$CLAUDE_MD"
-ts=$(python3 -c "import time;print(int(time.time()))")
+ts=$(python3 -I -X utf8 -c "import time;print(int(time.time()))")
 cp "$CLAUDE_MD" "$CLAUDE_MD.fablize-bak.$ts" && echo "  backup: $CLAUDE_MD.fablize-bak.$ts"
 
 # Substitute __PLUGIN_ROOT__ -> real path, then inject idempotently (remove old markers, re-insert).
-python3 - "$CLAUDE_MD" "$BLOCK_TPL" "$ROOT" <<'PY'
+python3 -I -X utf8 - "$CLAUDE_MD" "$BLOCK_TPL" "$ROOT" <<'PY'
 import sys, re, pathlib
 md, tpl, root = sys.argv[1], sys.argv[2], sys.argv[3]
 p = pathlib.Path(md)
@@ -138,10 +138,10 @@ PY
 
 # Record setup state so the skill won't auto-run setup again.
 mkdir -p "$STATE_DIR"
-python3 - "$scope" "$ts" <<'PY'
+python3 -I -X utf8 - "$scope" "$ts" <<'PY'
 import json, sys, os
 p = os.path.expanduser("~/.fablize/progress.json")
-json.dump({"setup_done": True, "scope": sys.argv[1], "version": "2.1.1", "ts": int(sys.argv[2])}, open(p, "w"))
+json.dump({"setup_done": True, "scope": sys.argv[1], "version": "2.1.2", "ts": int(sys.argv[2])}, open(p, "w"))
 PY
 
 echo "fablize setup complete ($scope) — applies from the next session."

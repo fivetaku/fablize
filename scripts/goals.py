@@ -6,10 +6,12 @@ Design (behavior only):
   - A story can be checkpointed only after `next` activates it.
   - A `complete` checkpoint requires non-empty evidence.
   - The final story cannot complete without a verify command + result (the verification gate).
+  - A plan with a failed or blocked story never prints "complete"; reopen the story with `next --id`.
 
 Usage:
   goals.py create --brief "..." --goal "title::objective" [--goal ...]
   goals.py next                       # activate the next story + print a handoff
+  goals.py next --id G002             # reopen a failed or blocked story
   goals.py checkpoint --id G001 --status complete|failed|blocked --evidence "..."
                       [--verify-cmd "<command run>" --verify-evidence "<result>"]   # required on the final story
   goals.py status
@@ -47,6 +49,16 @@ def save(plan):
     GOALS.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+def closing_line(plan):
+    """What to print when nothing is left to do. A failed or blocked story is not "complete"."""
+    left = [g for g in plan["goals"] if g["status"] in ("failed", "blocked")]
+    if not left:
+        return "fablize: all stories complete ✓"
+    names = ", ".join(f"{g['id']} {g['status']}" for g in left)
+    return (f"fablize: NOT complete — {len(left)} of {len(plan['goals'])} stories did not finish ({names}). "
+            f"Report them as unfinished, or reopen one with `next --id {left[0]['id']}`.")
+
+
 def cmd_create(a):
     if GOALS.exists() and not a.force:
         sys.exit("fablize: a plan already exists. Check it with `status`, or replace it with --force.")
@@ -69,12 +81,22 @@ def cmd_create(a):
 def cmd_next(a):
     plan = load()
     active = [g for g in plan["goals"] if g["status"] == "in_progress"]
-    if active:
+    if a.id and not (active and active[0]["id"] == a.id):
+        g = next((x for x in plan["goals"] if x["id"] == a.id), None)
+        if not g:
+            sys.exit(f"fablize: {a.id} not found.")
+        if active:
+            sys.exit(f"fablize: {active[0]['id']} is still in progress — checkpoint it before reopening {a.id}.")
+        if g["status"] not in ("failed", "blocked"):
+            sys.exit(f"fablize: {a.id} is {g['status']} — only a failed or blocked story can be reopened.")
+        g["status"] = "in_progress"
+        save(plan); log("story_reopened", id=g["id"], title=g["title"])
+    elif active:
         g = active[0]
     else:
         pending = [g for g in plan["goals"] if g["status"] == "pending"]
         if not pending:
-            print("fablize: all stories complete ✓"); return
+            print(closing_line(plan)); return
         g = pending[0]
         g["status"] = "in_progress"
         save(plan); log("story_started", id=g["id"], title=g["title"])
@@ -94,7 +116,8 @@ def cmd_checkpoint(a):
     if not g:
         sys.exit(f"fablize: {a.id} not found.")
     if g["status"] != "in_progress":
-        sys.exit(f"fablize: {a.id} is not active ({g['status']}) — activate it with `next` first.")
+        how = f"next --id {a.id}" if g["status"] in ("failed", "blocked") else "next"
+        sys.exit(f"fablize: {a.id} is not active ({g['status']}) — activate it with `{how}` first.")
     if a.status == "complete":
         if not (a.evidence and a.evidence.strip()):
             sys.exit("fablize: a complete checkpoint requires non-empty --evidence.")
@@ -108,7 +131,7 @@ def cmd_checkpoint(a):
         verify_cmd=a.verify_cmd, verify_evidence=a.verify_evidence)
     print(f"fablize: {g['id']} → {a.status}")
     remaining = [x for x in plan["goals"] if x["status"] in ("pending", "in_progress")]
-    print("fablize: all stories complete ✓" if not remaining else f"fablize: {len(remaining)} stories left — continue with `next`.")
+    print(closing_line(plan) if not remaining else f"fablize: {len(remaining)} stories left — continue with `next`.")
 
 
 def cmd_status(a):
@@ -125,13 +148,17 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("create"); c.add_argument("--brief", required=True)
     c.add_argument("--goal", action="append", default=[]); c.add_argument("--force", action="store_true")
-    sub.add_parser("next")
+    n = sub.add_parser("next"); n.add_argument("--id", default="")
     k = sub.add_parser("checkpoint"); k.add_argument("--id", required=True)
     k.add_argument("--status", required=True, choices=["complete", "failed", "blocked"])
     k.add_argument("--evidence", default=""); k.add_argument("--verify-cmd", dest="verify_cmd", default="")
     k.add_argument("--verify-evidence", dest="verify_evidence", default="")
     sub.add_parser("status")
     a = p.parse_args()
+    for f in (DIR, GOALS, LEDGER):  # a repository can ship these as links to places outside it
+        # Linking to another checkout's .fablize folder is fine: that is how copies share one plan.
+        if f.is_symlink() and not (f == DIR and f.resolve().name == DIR.name):
+            sys.exit(f"fablize: {f} is a link to somewhere else — delete the link first; plans are never written through it.")
     {"create": cmd_create, "next": cmd_next, "checkpoint": cmd_checkpoint, "status": cmd_status}[a.cmd](a)
 
 
