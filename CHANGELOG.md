@@ -3,6 +3,16 @@
 All notable changes to fablize are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versioning is [SemVer](https://semver.org/).
 
+## [2.1.3] — 2026-12-27
+
+성공한 명령에 실패 경고를 띄우지 않는다.
+
+### Fixed
+- **성공한 명령을 실패로 알리던 문제** (#11, #14, #19 / PR #15, @AnswerTheo) — 출력이나 편집한 파일에 `failed`, `error:`, `No such file or directory` 같은 글자가 있으면 성공한 명령에도 `fablize gate observed a tool failure`가 떴다. 이제 종료 코드나 `success` 값으로 확인된 실패에만 띄운다. 시험·빌드 명령의 검증 기록은 전처럼 출력 글자도 본다.
+
+### Known limitation
+- Claude Code는 실패한 호출을 `PostToolUseFailure`라는 별도 이벤트로 보내는데, 이 판의 훅은 `PostToolUse`만 받는다. 그래서 그렇게 전달되는 실패에는 아직 경고가 뜨지 않는다.
+
 ## [2.1.2] — 2026-12-27
 
 끝나지 않은 단계가 있으면 "모두 완료"라고 하지 않는다.
